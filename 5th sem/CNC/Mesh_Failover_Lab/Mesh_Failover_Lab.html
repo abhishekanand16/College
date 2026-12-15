@@ -1,0 +1,1856 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f5f2">
+  <meta name="description" content="An interactive computer networks lab for mesh routing, packet loss, and failover.">
+  <title>Mesh Failover Lab</title>
+  <style>
+:root {
+  color-scheme: light;
+  --surface: #ffffff;
+  --background: #f3f5f2;
+  --surface-low: #f5f7f4;
+  --ink: #1b2421;
+  --secondary: #52615a;
+  --muted: #606e66;
+  --stroke: #d9e0d9;
+  --stroke-strong: #c8d2c9;
+  --accent: #1b684e;
+  --accent-surface: #e9f4eb;
+  --graph: #172420;
+  --graph-raised: #1c2b26;
+  --graph-stroke: #344740;
+  --graph-text: #f2f9f3;
+  --graph-secondary: #b2c5b9;
+  --graph-accent: #74e3b5;
+  --graph-available: #729085;
+  --graph-warning: #f1c587;
+  --graph-danger: #f39d9f;
+  --graph-control: #bad2fb;
+  --danger: #a93b3e;
+  --warning: #82530f;
+  --radius-control: 8px;
+  --radius-panel: 16px;
+  --ease: cubic-bezier(.2, .65, .3, 1);
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  min-width: 320px;
+  margin: 0;
+  background: var(--background);
+  color: var(--ink);
+  font: 400 16px/1.45 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, p, dl, dd { margin: 0; }
+button, select, summary { font: inherit; }
+button, select, summary { cursor: pointer; }
+button:disabled { cursor: default; }
+button, select { color: inherit; }
+[hidden] { display: none !important; }
+a { color: var(--accent); text-underline-offset: 3px; }
+
+:where(button, select, summary, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.frame { width: min(100% - 80px, 1504px); margin-inline: auto; }
+.secondary { color: var(--secondary); }
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 10;
+  padding: 12px 16px;
+  transform: translateY(-150%);
+  background: var(--surface);
+}
+
+.skip-link:focus { transform: none; }
+
+.icon-library {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--stroke);
+}
+
+.topbar-inner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 60px;
+  gap: 16px;
+}
+
+.brand, .topbar-actions, .transport, .experiment-actions, .topology-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand { gap: 12px; font-size: .9375rem; font-weight: 600; white-space: nowrap; }
+.brand-mark {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  color: #24674f;
+  background: #eaf2e9;
+  border-radius: 8px;
+}
+.brand-mark .icon { width: 22px; height: 22px; stroke-width: 1.4; }
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font-size: .875rem;
+  line-height: 1.15;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease);
+}
+
+.button.quiet { color: var(--secondary); }
+.button.quiet:hover { background: #e8ede8; color: var(--ink); }
+.button.outline { border-color: var(--stroke-strong); background: var(--surface); }
+.button.outline:hover { background: var(--surface-low); border-color: #a9b8ab; }
+.button.primary {
+  min-width: 136px;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #f6fbf7;
+}
+.button.primary:hover { background: #32453b; border-color: #32453b; }
+.button.primary .icon { fill: currentColor; }
+.button.primary[data-running="true"] .icon { fill: none; }
+.button:disabled { opacity: .48; }
+.button.icon-button { width: 40px; padding: 0; }
+
+main { padding-bottom: 24px; }
+.intro {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding-top: 28px;
+  margin-bottom: 20px;
+}
+
+h1 {
+  font-size: clamp(2.5rem, 4.2vw, 3.5rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -.059em;
+}
+.intro p { margin-top: 8px; color: var(--secondary); font-size: clamp(1rem, 1.4vw, 1.125rem); }
+.transport { flex: 0 0 auto; padding-bottom: 2px; }
+.transport .button { min-height: 44px; }
+.transport .icon-button { width: 44px; }
+
+.experiment-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.scenarios {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px;
+  background: #e8ede7;
+  border: 1px solid #e0e6df;
+  border-radius: 11px;
+}
+
+.scenarios button {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--secondary);
+  font-weight: 550;
+  font-size: .875rem;
+  white-space: nowrap;
+  transition: background-color 140ms var(--ease), color 140ms var(--ease);
+}
+
+.scenarios button:hover { color: var(--ink); background: #e0e8df; }
+.scenarios button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--stroke);
+  box-shadow: 0 1px 2px #17271c0d;
+}
+
+.metric-control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+  color: var(--secondary);
+  font-size: .875rem;
+  font-weight: 550;
+}
+
+.select-wrap { position: relative; }
+.select-wrap .icon { position: absolute; right: 8px; top: 11px; pointer-events: none; color: var(--secondary); }
+.metric-control select {
+  min-height: 40px;
+  min-width: 156px;
+  appearance: none;
+  background: var(--surface);
+  padding: 0 32px 0 12px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  font-weight: 550;
+}
+.metric-control select:hover { border-color: #9bab9e; }
+.compare-trigger { border-color: var(--stroke); }
+
+.workbench, .telemetry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, .36fr);
+  gap: 16px;
+}
+
+.topology {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #253a32;
+  border-radius: var(--radius-panel);
+  background: var(--graph);
+  color: var(--graph-text);
+}
+
+.topology-head, .topology-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-inline: 20px;
+}
+.topology-head {
+  min-height: 56px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--graph-stroke);
+  background: var(--graph-raised);
+}
+
+.topology h2, .panel h2 { font-size: 1rem; font-weight: 600; }
+.topology-actions { gap: 12px; }
+.clock {
+  min-width: 7ch;
+  color: var(--graph-text);
+  font: 500 .8125rem/1.1 var(--mono);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.map-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding-inline: 8px;
+  border: 1px solid var(--graph-stroke);
+  border-radius: 6px;
+  color: var(--graph-secondary);
+  background: transparent;
+  font-size: .8125rem;
+  white-space: nowrap;
+}
+.map-toggle:hover, .map-toggle[aria-pressed="true"] { color: var(--graph-text); border-color: #7b9a8a; background: #263b33; }
+.map-toggle:focus-visible { outline-color: var(--graph-accent); }
+
+.map-stage {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-height: 280px;
+  padding: 0 12px;
+  background-image: radial-gradient(circle at 1px 1px, #395046 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+#map { display: block; width: 100%; height: auto; max-height: 344px; overflow: visible; }
+.map-link { stroke: var(--graph-available); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 3 8; }
+.map-link.selected { stroke: var(--graph-accent); stroke-width: 4; stroke-dasharray: none; }
+.map-link.weak { stroke: var(--graph-warning); stroke-width: 3; stroke-dasharray: 8 6; }
+.map-link.weak.selected { stroke-width: 4; }
+.map-link.down { stroke: var(--graph-danger); stroke-width: 2.8; stroke-dasharray: 8 10; }
+.link-break { stroke: var(--graph-danger); stroke-width: 3; stroke-linecap: round; }
+
+.map-node { cursor: pointer; outline: none; }
+.map-node .node-hit { fill: transparent; }
+.map-node .node-body {
+  fill: var(--graph-raised);
+  stroke: #8eac9b;
+  stroke-width: 1.6;
+  transition: fill 140ms var(--ease), stroke 140ms var(--ease);
+}
+.map-node .node-ring { fill: none; stroke: none; stroke-width: 1.6; stroke-dasharray: 3.5 4; }
+.map-node.on-route .node-body { fill: #223d31; stroke: var(--graph-accent); stroke-width: 2.4; }
+.map-node[aria-pressed=true] .node-ring { stroke: #b8e5cf; }
+.map-node:hover .node-body { fill: #304b41; }
+.map-node:focus-visible .node-ring { stroke: white; stroke-dasharray: none; stroke-width: 2.5; }
+.map-node.offline .node-body { fill: #402d30; stroke: var(--graph-danger); }
+.map-node.offline .node-letter, .map-node.offline .node-caption { fill: var(--graph-danger); }
+.map-node .node-letter {
+  fill: var(--graph-text);
+  text-anchor: middle;
+  dominant-baseline: central;
+  font: 600 23px var(--mono);
+  pointer-events: none;
+}
+.map-node .node-caption {
+  fill: var(--graph-secondary);
+  text-anchor: middle;
+  font: 500 14px var(--sans);
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: var(--graph);
+  stroke-width: 6px;
+  stroke-linejoin: round;
+}
+.map-weak-label {
+  fill: var(--graph-warning);
+  text-anchor: middle;
+  font: 500 14px var(--mono);
+  paint-order: stroke;
+  stroke: var(--graph);
+  stroke-width: 7px;
+  stroke-linejoin: round;
+}
+.packet-dot { fill: #f0fff7; stroke: var(--graph); stroke-width: 1; }
+.control-dot { fill: var(--graph-control); opacity: .85; }
+
+.topology-foot {
+  min-height: 44px;
+  padding-block: 8px;
+  border-top: 1px solid var(--graph-stroke);
+  color: var(--graph-secondary);
+  background: var(--graph-raised);
+  font-size: .8125rem;
+}
+.legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.legend li { display: flex; align-items: center; white-space: nowrap; gap: 6px; }
+.map-key { display: inline-block; width: 16px; border-top: 2px solid currentColor; }
+.map-key.active-route { color: var(--graph-accent); border-width: 3px; }
+.map-key.alternate-route { color: var(--graph-available); border-top-style: dotted; border-width: 3px; }
+.map-key.weak-route { color: var(--graph-warning); border-top-style: dashed; }
+.map-key.down-route { color: var(--graph-danger); border-top-style: dashed; }
+.map-key.data-packet, .map-key.control-packet { width: 6px; height: 6px; border: 0; background: currentColor; }
+.map-key.data-packet { border-radius: 50%; color: #f0fff7; margin-inline: 4px; }
+.map-key.control-packet { color: var(--graph-control); margin-inline: 4px; transform: rotate(45deg); }
+.topology-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.panel {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+
+.inspector { display: flex; flex-direction: column; }
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--stroke);
+}
+.route-heading { min-height: 56px; border-bottom: 0; }
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--accent-surface);
+  color: var(--accent);
+  font-size: .8125rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.status[data-tone="converging"] { color: var(--warning); background: #fbf1df; }
+.status[data-tone="partitioned"] { color: var(--danger); background: #fae9e9; }
+.status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+.route-block {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 84px;
+  padding: 0 20px 12px;
+}
+.route-path {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  min-height: 32px;
+  margin-bottom: 8px;
+  font-family: var(--mono);
+  font-size: .9375rem;
+}
+.route-hop {
+  display: grid;
+  min-width: 29px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid #dce9de;
+  border-radius: 6px;
+  background: #f0f6ef;
+  color: #244c3d;
+  font-weight: 600;
+}
+.route-hop.endpoint { background: #e4f1e8; border-color: #d0e3d6; }
+.route-hop.offline { color: var(--danger); border-color: #eac7ca; background: #f9eeee; }
+.route-arrow { color: var(--muted); line-height: 1; }
+.route-empty { color: var(--danger); font-family: var(--sans); font-size: 1.375rem; font-weight: 600; }
+.route-block .secondary { font-size: .875rem; }
+.metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-block: 1px solid var(--stroke);
+}
+.metrics > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 108px;
+  padding: 12px 16px;
+}
+.metrics > div:first-child { padding-left: 20px; }
+.metrics > div + div { border-left: 1px solid var(--stroke); }
+.metrics dt { color: var(--secondary); font-size: .875rem; font-weight: 550; }
+.stat-number {
+  font-size: clamp(1.75rem, 2.65vw, 2.625rem);
+  line-height: 1.02;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.055em;
+  margin-block: 4px 6px;
+  white-space: nowrap;
+}
+.metrics small { color: var(--muted); font-size: .75rem; }
+.node-inspector {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  padding: 16px 20px 20px;
+}
+.node-inspector-heading { display: flex; align-items: center; gap: 12px; }
+.node-id {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border: 1px solid var(--stroke);
+  border-radius: 10px;
+  background: var(--surface-low);
+  font: 600 1rem/1 var(--mono);
+}
+.node-inspector h3 { font-size: .9375rem; font-weight: 600; }
+.node-inspector .secondary { font-size: .8125rem; margin-top: 2px; }
+.node-facts { display: grid; gap: 8px; }
+.node-facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.node-facts dt { font-size: .875rem; color: var(--secondary); }
+.node-facts dd { font: 500 .8125rem/1.4 var(--mono); text-align: right; }
+
+.scenario-note {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 12px 0;
+  color: var(--secondary);
+  font-size: .875rem;
+}
+.scenario-line { width: 3px; flex: 0 0 3px; border-radius: 3px; background: #81ad94; }
+.scenario-note[data-tone="warning"] .scenario-line { background: #bc813d; }
+.scenario-note[data-tone="partitioned"] .scenario-line { background: #bd6969; }
+
+.telemetry { grid-template-columns: minmax(0, 1fr) minmax(0, .62fr); }
+.telemetry .panel-header { min-height: 44px; }
+.plain-meta { white-space: nowrap; color: var(--muted); font: 400 .75rem/1.25 var(--mono); font-variant-numeric: tabular-nums; }
+.packet-content { padding: 8px 20px 12px; }
+.trace {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: 4px;
+  min-height: 36px;
+}
+.trace button {
+  display: grid;
+  align-items: end;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+}
+.trace button::after { content: ""; display: block; border-radius: 3px; background: #dce4dd; height: 4px; }
+.trace button[data-state="delivered"]::after { height: 28px; background: #3d896d; }
+.trace button[data-state="dropped"]::after { height: 12px; background: #c36768; }
+.trace button[data-state="in-flight"]::after { height: 20px; background: #9aaea4; }
+.trace button:not(:disabled):hover, .trace button[aria-pressed="true"] { background: #e8eee8; }
+.trace button:focus-visible { outline-offset: 2px; }
+.packet-description { margin-top: 4px; min-height: 1.4em; font-size: .8125rem; }
+.events {
+  margin: 0;
+  padding: 6px 20px 8px;
+  list-style: none;
+  max-height: 84px;
+  min-height: 72px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.events li {
+  display: grid;
+  grid-template-columns: 6.5ch 1fr;
+  align-items: baseline;
+  gap: 12px;
+  padding: 4px 0;
+  color: var(--secondary);
+  font-size: .8125rem;
+}
+.events time { font: 400 .75rem/1.35 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.events .event-message { color: var(--ink); }
+.events .event-message[data-tone="warning"] { color: var(--warning); }
+.events .event-message[data-tone="success"] { color: var(--accent); font-weight: 550; }
+
+.dialog {
+  width: min(600px, 100% - 32px);
+  max-height: calc(100% - 32px);
+  padding: 0;
+  border: 1px solid var(--stroke-strong);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 20px 60px #1017112b;
+}
+.dialog::backdrop { background: #111a16a6; }
+.dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--stroke);
+}
+.dialog-header h2 { font-size: 1.625rem; font-weight: 600; letter-spacing: -.035em; }
+.dialog-header .secondary { margin-top: 4px; font-size: .9375rem; }
+.dialog-body { padding: 20px 24px 24px; }
+.guide-steps {
+  margin: 0;
+  list-style: none;
+  counter-reset: guide;
+  display: grid;
+  gap: 16px;
+  padding: 0;
+}
+.guide-steps li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; counter-increment: guide; }
+.guide-steps li::before {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--stroke);
+  border-radius: 6px;
+  background: var(--surface-low);
+  color: var(--secondary);
+  content: counter(guide);
+  font: 500 .8125rem/1 var(--mono);
+}
+.guide-steps strong { font-weight: 600; }
+.guide-steps p, .model-details p { color: var(--secondary); margin-top: 4px; font-size: .875rem; }
+.shortcuts { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 20px 0 16px; color: var(--secondary); font-size: .8125rem; }
+kbd { padding: 2px 4px; border: 1px solid var(--stroke); border-radius: 4px; color: var(--ink); background: var(--surface-low); font: 500 .75rem/1.3 var(--mono); }
+.model-details { border-top: 1px solid var(--stroke); padding-top: 12px; }
+.model-details summary { font-weight: 550; font-size: .875rem; }
+.model-details p { margin-top: 8px; }
+.model-links { display: flex; flex-wrap: wrap; gap: 12px; }
+.comparison-results { display: grid; gap: 16px; }
+.result-row + .result-row { padding-top: 16px; border-top: 1px solid var(--stroke); }
+.result-title { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.result-title h3 { font-size: 1.0625rem; font-weight: 600; }
+.result-title strong { color: var(--ink); font-size: 1.75rem; font-weight: 550; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.result-row[data-metric="etx"] .result-title strong { color: var(--accent); }
+.result-path { color: var(--secondary); font: 500 .875rem/1.4 var(--mono); }
+.result-meter { height: 8px; margin-block: 8px; border-radius: 4px; background: #e8ede7; overflow: hidden; }
+.result-fill { height: 100%; background: #74867d; border-radius: inherit; }
+.result-row[data-metric="etx"] .result-fill { background: var(--accent); }
+.result-packets, .comparison-method { color: var(--secondary); font-size: .875rem; }
+.comparison-takeaway {
+  border-radius: 8px;
+  background: var(--accent-surface);
+  margin-top: 20px;
+  padding: 12px;
+  color: #214e3b;
+}
+.comparison-method { margin-top: 12px; }
+.noscript { width: min(100% - 40px, 1504px); margin: 0 auto 24px; color: var(--danger); }
+
+body.is-presenting .frame { width: min(100% - 48px, 1680px); }
+body.is-presenting main { padding-bottom: 0; }
+body.is-presenting .intro { padding-top: 24px; margin-bottom: 20px; }
+body.is-presenting .intro h1 { font-size: clamp(2rem, 4vw, 3.75rem); }
+body.is-presenting .intro p { display: none; }
+body.is-presenting .workbench { grid-template-columns: minmax(0, 1fr) minmax(350px, .4fr); }
+body.is-presenting .map-stage { min-height: max(280px, calc(100svh - 380px)); }
+body.is-presenting #map { max-height: max(280px, calc(100svh - 380px)); }
+body.is-presenting .telemetry { display: none; }
+body.is-presenting .scenario-note { font-size: 1.0625rem; }
+body.is-presenting .topology h2, body.is-presenting .inspector h2 { font-size: 1.1875rem; }
+body.is-presenting .metrics dt, body.is-presenting .node-facts dt { font-size: 1rem; }
+body.is-presenting .stat-number { font-size: clamp(2rem, 3vw, 3.125rem); }
+body.is-presenting .route-hop { min-width: 36px; height: 40px; font-size: 1.0625rem; }
+body.is-presenting .map-node .node-letter { font-size: 26px; }
+body.is-presenting .map-node .node-caption { font-size: 16px; }
+body.is-presenting .node-inspector { justify-content: flex-start; padding-top: 24px; }
+
+@media (max-width: 1020px) {
+  .frame { width: calc(100% - 48px); }
+  .intro { padding-top: 24px; margin-bottom: 20px; }
+  .workbench { grid-template-columns: minmax(0, 1fr) 300px; }
+  .topology-head, .topology-foot { padding-inline: 16px; }
+  .legend { gap: 4px 10px; }
+  .topology-count { font-size: .75rem; }
+}
+
+@media (max-width: 850px) {
+  .workbench, body.is-presenting .workbench { grid-template-columns: 1fr; }
+  .map-stage, body.is-presenting .map-stage { min-height: 240px; }
+  .inspector {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto auto auto;
+  }
+  .route-heading { grid-column: 1; min-height: 48px; }
+  .route-block { grid-column: 1; min-height: 64px; }
+  .metrics { grid-column: 1; border-bottom: 0; }
+  .metrics > div { min-height: 84px; }
+  .node-inspector {
+    grid-column: 2;
+    grid-row: 1 / 4;
+    border-left: 1px solid var(--stroke);
+  }
+  .telemetry { grid-template-columns: minmax(0, 1fr) minmax(0, .72fr); }
+}
+
+@media (max-width: 650px) {
+  .frame, body.is-presenting .frame { width: calc(100% - 32px); }
+  .topbar-inner { min-height: 56px; }
+  .brand { font-size: .875rem; gap: 8px; }
+  .topbar-actions { gap: 4px; }
+  .topbar-actions .button { min-height: 36px; padding: 0 8px; gap: 4px; }
+  .intro { display: block; padding-top: 24px; margin-bottom: 16px; }
+  .intro h1 { font-size: clamp(2.125rem, 8vw, 3rem); }
+  .intro p { margin-top: 8px; font-size: 1rem; }
+  .transport { margin-top: 16px; }
+  .experiment-bar, .experiment-actions { width: 100%; }
+  .experiment-actions { justify-content: space-between; flex-wrap: wrap; }
+  .scenarios { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
+  .scenarios button { padding: 0 4px; }
+  .metric-control { gap: 8px; }
+  .topology-head, .topology-foot { padding-inline: 12px; }
+  .topology-head { min-height: 52px; }
+  .topology-actions { gap: 8px; }
+  .map-stage, body.is-presenting .map-stage { min-height: 0; padding-inline: 0; }
+  #map { max-height: none; }
+  .topology-count { display: none; }
+  .telemetry { grid-template-columns: 1fr; }
+  .panel-header { padding-inline: 12px; }
+  .route-block { padding-inline: 12px; }
+  .node-inspector, .packet-content, .events { padding-inline: 12px; }
+  .metrics > div { padding-inline: 12px; }
+  .metrics > div:first-child { padding-left: 12px; }
+  .dialog-header { padding: 16px 16px 12px; }
+  .dialog-body { padding: 16px; }
+}
+
+@media (max-width: 460px) {
+  .scenarios { grid-template-columns: 1fr 1fr; }
+  .topbar-actions .icon { width: 16px; height: 16px; }
+  .topbar-actions .quiet { font-size: .8125rem; }
+  .topology h2 { font-size: .9375rem; }
+  .map-toggle { font-size: .75rem; padding: 0 4px; }
+  .map-toggle .icon { display: none; }
+  .clock { min-width: 5ch; font-size: .75rem; }
+  .inspector { display: flex; }
+  .metrics { border-bottom: 1px solid var(--stroke); }
+  .node-inspector { border-left: 0; padding-bottom: 16px; }
+  .legend { font-size: .75rem; }
+  .trace { gap: 3px; }
+}
+
+@media (max-width: 375px) {
+  .topbar-inner { gap: 8px; }
+  .brand { font-size: .8125rem; }
+  .topbar-actions .quiet span { display: none; }
+  body.is-presenting .brand > span:last-child { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+  <a class="skip-link" href="#lab">Skip to simulator</a>
+  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-mesh" viewBox="0 0 24 24">
+      <path d="m6.4 8 4.1-2.7m3 0L17.6 8m1 4v3m-2 2.7-3.1 2m-3 0-3.1-2m-2-2.7v-3M7.6 11l3 1.7m2.8 0 3-1.7m-4.4 3.5V18"/>
+      <circle cx="12" cy="4.5" r="2"/><circle cx="5" cy="10.1" r="2"/><circle cx="19" cy="10.1" r="2"/>
+      <circle cx="5.8" cy="16.7" r="2"/><circle cx="18.2" cy="16.7" r="2"/>
+      <circle cx="12" cy="13.2" r="2"/><circle cx="12" cy="20.8" r="2"/>
+    </symbol>
+    <symbol id="i-guide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 1.6-2.9 2-2.9 3.5m0 3.1h.01"/></symbol>
+    <symbol id="i-enlarge" viewBox="0 0 24 24"><path d="M9 4H5a1 1 0 0 0-1 1v4m11-5h4a1 1 0 0 1 1 1v4M4 15v4a1 1 0 0 0 1 1h4m11-5v4a1 1 0 0 1-1 1h-4"/></symbol>
+    <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M4 9h4a1 1 0 0 0 1-1V4m11 5h-4a1 1 0 0 1-1-1V4M4 15h4a1 1 0 0 1 1 1v4m11-5h-4a1 1 0 0 0-1 1v4"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14"/></symbol>
+    <symbol id="i-step" viewBox="0 0 24 24"><path d="m7 6 9 6-9 6zM19 6v12"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 5v5h5m-4.7-.4A8 8 0 1 1 5.4 17"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-traffic" viewBox="0 0 24 24"><path d="M3 12h4l3-6 4 12 3-6h4"/></symbol>
+    <symbol id="i-compare" viewBox="0 0 24 24"><path d="M4 6v14h16M8 16v-3m4 3V9m4 7V6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  </svg>
+
+  <header class="topbar">
+    <div class="frame topbar-inner">
+      <div class="brand"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-mesh"/></svg></span><span>Computer Networks</span></div>
+      <div class="topbar-actions">
+        <button class="button quiet" id="guide" type="button" aria-label="Guide">
+          <svg class="icon" aria-hidden="true"><use href="#i-guide"/></svg><span>Guide</span>
+        </button>
+        <button class="button outline" id="present" type="button" aria-pressed="false" title="Presentation mode (F)">
+          <svg class="icon" aria-hidden="true"><use id="present-icon" href="#i-enlarge"/></svg><span id="present-label">Present</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="lab" class="frame">
+    <div class="intro">
+      <div>
+        <h1>Mesh Failover Lab</h1>
+        <p>Send traffic, break a link, and watch the mesh find another way.</p>
+      </div>
+      <div class="transport" role="group" aria-label="Simulation controls">
+        <button class="button primary" id="run" type="button" title="Start or pause traffic (Space)">
+          <svg class="icon" aria-hidden="true"><use id="run-icon" href="#i-play"/></svg><span id="run-label">Start traffic</span>
+        </button>
+        <button class="button outline" id="step" type="button" title="Advance 100 ms of simulated time (.)">
+          <svg class="icon" aria-hidden="true"><use href="#i-step"/></svg><span>Step</span>
+        </button>
+        <button class="button outline icon-button" id="reset" type="button" aria-label="Reset simulation" title="Reset simulation (R)">
+          <svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="experiment-bar">
+      <div class="scenarios" role="group" aria-label="Mesh scenario">
+        <button type="button" data-scenario="healthy" aria-pressed="true" title="Healthy mesh (1)">Healthy mesh</button>
+        <button type="button" data-scenario="relay" aria-pressed="false" title="Relay failure (2)">Relay failure</button>
+        <button type="button" data-scenario="weak" aria-pressed="false" title="Weak link (3)">Weak link</button>
+        <button type="button" data-scenario="partition" aria-pressed="false" title="Partition (4)">Partition</button>
+      </div>
+      <div class="experiment-actions">
+        <button class="button quiet compare-trigger" id="compare" type="button" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-compare"/></svg> Compare routes
+        </button>
+        <label class="metric-control" for="metric">
+          <span>Routing metric</span>
+          <span class="select-wrap">
+            <select id="metric">
+              <option value="etx">Link cost (ETX)</option>
+              <option value="hops">Hop count</option>
+            </select>
+            <svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>
+          </span>
+        </label>
+      </div>
+    </div>
+
+    <div class="workbench">
+      <section class="topology" aria-labelledby="topology-title">
+        <div class="topology-head">
+          <h2 id="topology-title">Network topology</h2>
+          <div class="topology-actions">
+            <button class="map-toggle" id="control-traffic" type="button" aria-pressed="false" title="Show HELLO and link-state messages">
+              <svg class="icon" aria-hidden="true"><use href="#i-traffic"/></svg><span>Control traffic</span>
+            </button>
+            <time class="clock" id="clock" aria-label="Simulated time">0.0 s</time>
+          </div>
+        </div>
+        <div class="map-stage" id="map-stage">
+          <svg id="map" viewBox="0 0 900 354" xmlns="http://www.w3.org/2000/svg" role="group" aria-labelledby="map-title map-description">
+            <title id="map-title">Partial mesh with seven nodes</title>
+            <desc id="map-description">Data travels from S to T. Solid green lines show the selected route. Select a node to inspect it.</desc>
+            <g id="link-layer"></g>
+            <g id="control-layer" aria-hidden="true"></g>
+            <g id="packet-layer" aria-hidden="true"></g>
+            <g id="node-layer"></g>
+            <g id="label-layer" aria-hidden="true"></g>
+          </svg>
+        </div>
+        <div class="topology-foot">
+          <ul class="legend" aria-label="Topology legend">
+            <li><span class="map-key active-route"></span> Selected route</li>
+            <li><span class="map-key alternate-route"></span> Available</li>
+            <li><span class="map-key weak-route"></span> Weak</li>
+            <li><span class="map-key down-route"></span> Down</li>
+            <li><span class="map-key data-packet"></span> Packet</li>
+            <li id="control-key" hidden><span class="map-key control-packet"></span> Control</li>
+          </ul>
+          <span class="topology-count" id="online-count">7 of 7 nodes online</span>
+        </div>
+      </section>
+
+      <aside class="panel inspector" aria-label="Routing and node inspection">
+        <div class="panel-header route-heading">
+          <h2>Live route</h2>
+          <span class="status" id="status" data-tone="stable" role="status"><span class="status-dot"></span><span id="status-label">Stable</span></span>
+        </div>
+        <div class="route-block">
+          <div class="route-path" id="route-path" aria-label="Source to destination route"></div>
+          <p id="route-meta" class="secondary"></p>
+        </div>
+        <dl class="metrics">
+          <div>
+            <dt>Packet delivery</dt>
+            <dd id="delivery" class="stat-number">—</dd>
+            <small id="delivery-detail">No packets yet</small>
+          </div>
+          <div>
+            <dt>Convergence</dt>
+            <dd id="convergence" class="stat-number">—</dd>
+            <small id="convergence-detail">Time to settle</small>
+          </div>
+        </dl>
+        <div class="node-inspector">
+          <div class="node-inspector-heading">
+            <div class="node-id" id="node-id">S</div>
+            <div><h3 id="node-name">Source node</h3><p id="node-caption" class="secondary">Select any node on the map</p></div>
+          </div>
+          <dl class="node-facts">
+            <div><dt>Next hop</dt><dd id="node-next">A</dd></div>
+            <div><dt>Known neighbors</dt><dd id="node-peers">A, C</dd></div>
+          </dl>
+        </div>
+      </aside>
+    </div>
+
+    <div class="scenario-note" id="scenario-note">
+      <span class="scenario-line"></span><p id="scenario-copy">Traffic starts on the upper path. The lower path stays available as a backup.</p>
+    </div>
+
+    <div class="telemetry">
+      <section class="panel packet-panel" aria-labelledby="packet-title">
+        <div class="panel-header">
+          <h2 id="packet-title">Packet trace</h2>
+          <span class="plain-meta" id="packet-total">0 sent · 0 dropped</span>
+        </div>
+        <div class="packet-content">
+          <div class="trace" id="trace" role="group" aria-label="Last 24 packet outcomes"></div>
+          <p class="packet-description secondary" id="packet-description">Start traffic to see individual packet outcomes.</p>
+        </div>
+      </section>
+      <section class="panel event-panel" aria-labelledby="event-title">
+        <div class="panel-header"><h2 id="event-title">Routing events</h2><span class="plain-meta">Simulated time</span></div>
+        <ol class="events" id="events"></ol>
+      </section>
+    </div>
+  </main>
+
+  <dialog class="dialog" id="guide-dialog" aria-labelledby="guide-title">
+    <div class="dialog-header">
+      <div><h2 id="guide-title">Present the lab</h2><p class="secondary">Four experiments to run in class</p></div>
+      <button class="button quiet icon-button" type="button" data-close="guide-dialog" aria-label="Close guide">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <ol class="guide-steps">
+        <li><div><strong>Start traffic</strong><p>Follow a packet along S → A → B → T. Every relay picks the next hop from its own routing table.</p></div></li>
+        <li><div><strong>Drop a relay</strong><p>Choose Relay failure. After missed HELLOs and a short packet outage, data takes the lower path.</p></div></li>
+        <li><div><strong>Compare route quality</strong><p>Choose Weak link, then Compare routes. See how many packets get through with hop count versus ETX.</p></div></li>
+        <li><div><strong>Isolate the source</strong><p>Choose Partition. With both links out of S cut, there is no route to T. Choose Healthy mesh to restore connectivity.</p></div></li>
+      </ol>
+      <div class="shortcuts" aria-label="Keyboard shortcuts">
+        <span><kbd>Space</kbd> Run or pause</span><span><kbd>.</kbd> Step</span>
+        <span><kbd>1</kbd>–<kbd>4</kbd> Scenario</span><span><kbd>F</kbd> Present</span><span><kbd>R</kbd> Reset</span>
+      </div>
+      <details class="model-details">
+        <summary>Simulation model</summary>
+        <p>Each hop takes 100 ms of simulated time. Relays send HELLOs every 200 ms and expire a neighbor after 600 ms without a HELLO. They flood numbered link-state updates and run Dijkstra independently. Convergence ends when every online node’s route to T matches the new topology.</p>
+        <p>Each data hop gets one delivery attempt. For a link with success probability <em>p</em>, the lab estimates expected transmissions as 1/<em>p</em> and adds that cost across the path. Control messages arrive reliably on connected links. Packet delivery counts finished packets since reset.</p>
+        <p class="model-links"><a href="https://www.rfc-editor.org/rfc/rfc7181" target="_blank" rel="noopener noreferrer">Link-state routing</a><a href="https://www.rfc-editor.org/rfc/rfc8966.html#appendix-A.2.2" target="_blank" rel="noopener noreferrer">ETX</a></p>
+      </details>
+    </div>
+  </dialog>
+
+  <dialog class="dialog comparison" id="compare-dialog" aria-labelledby="compare-title">
+    <div class="dialog-header">
+      <div><h2 id="compare-title">Which route delivers more?</h2><p class="secondary">200 simulated packets per metric · B–T has 38% link success</p></div>
+      <button class="button quiet icon-button" type="button" data-close="compare-dialog" aria-label="Close route comparison">
+        <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <div id="comparison-results" class="comparison-results"></div>
+      <p class="comparison-takeaway" id="comparison-takeaway"></p>
+      <p class="secondary comparison-method">Both runs use the same topology, link probabilities, and initial random seed. Sampling begins after the routing tables settle.</p>
+    </div>
+  </dialog>
+
+  <noscript><p class="noscript">Enable JavaScript to run the simulation.</p></noscript>
+  <script>
+(function exposeSimulator() {
+  "use strict";
+
+  const NODES = [
+    { id: "S", role: "Source", desktop: [91, 169], mobile: [48, 184] },
+    { id: "A", role: "Relay", desktop: [311, 73], mobile: [145, 68] },
+    { id: "B", role: "Relay", desktop: [550, 73], mobile: [300, 68] },
+    { id: "C", role: "Relay", desktop: [244, 269], mobile: [116, 287] },
+    { id: "D", role: "Relay", desktop: [444, 287], mobile: [222, 318] },
+    { id: "E", role: "Relay", desktop: [648, 269], mobile: [327, 287] },
+    { id: "T", role: "Destination", desktop: [808, 169], mobile: [395, 184] },
+  ];
+  const NODE_IDS = NODES.map(({ id }) => id);
+  const linkId = (a, b) => [a, b].sort().join("-");
+  const LINKS = [
+    ["S", "A", .99], ["A", "B", .99], ["B", "T", .99],
+    ["S", "C", .99], ["C", "D", .99], ["D", "E", .99],
+    ["E", "T", .99], ["A", "D", .63], ["B", "E", .71],
+  ].map(([a, b, probability]) => ({ id: linkId(a, b), a, b, probability }));
+  const ADJACENCY = Object.fromEntries(NODE_IDS.map(id => [
+    id, LINKS.filter(({ a, b }) => a === id || b === id),
+  ]));
+  const SCENARIOS = {
+    healthy: { name: "Healthy mesh", event: "All links and relays restored" },
+    relay: { name: "Relay failure", event: "Relay B went offline" },
+    weak: { name: "Weak link", event: "B–T weakened to 38% delivery per attempt" },
+    partition: { name: "Partition", event: "Both links out of S were cut" },
+  };
+  const METRICS = { etx: "Link cost (ETX)", hops: "Hop count" };
+  const TICK_SECONDS = .1;
+  const HELLO_PERIOD = 2;
+  const NEIGHBOR_TIMEOUT = 6;
+  const UPDATE_PERIOD = 14;
+  const HISTORY_SIZE = 24;
+  const WEAK_PROBABILITY = .38;
+  const DEFAULT_SEED = 61728;
+  const SOURCE = "S";
+  const DESTINATION = "T";
+  const peerOf = (link, id) => link.a === id ? link.b : link.a;
+  const routeText = path => path ? path.join(" → ") : "No route";
+  const timeText = ticks => (ticks * TICK_SECONDS).toFixed(1) + " s";
+  const noRoute = () => ({ path: null, cost: Infinity });
+
+  function shortestRoute(source, graph, metric) {
+    const distance = Object.fromEntries(NODE_IDS.map(id => [id, Infinity]));
+    const parent = {};
+    const remaining = new Set(NODE_IDS);
+    distance[source] = 0;
+
+    while (remaining.size) {
+      const here = [...remaining].reduce((best, id) => distance[id] < distance[best] ? id : best);
+      if (!Number.isFinite(distance[here])) break;
+      if (here === DESTINATION) {
+        const path = [here];
+        while (path[0] !== source) path.unshift(parent[path[0]]);
+        return { path, cost: distance[here] };
+      }
+
+      remaining.delete(here);
+      for (const [peer, probability] of graph.get(here) || []) {
+        const reverse = graph.get(peer)?.get(here);
+        if (!remaining.has(peer) || reverse === undefined) continue;
+        const weight = metric === "hops" ? 1 : 1 / Math.min(probability, reverse);
+        const candidate = distance[here] + weight;
+        if (candidate + 1e-9 < distance[peer]) {
+          distance[peer] = candidate;
+          parent[peer] = here;
+        }
+      }
+    }
+
+    return noRoute();
+  }
+
+  class MeshSimulation {
+    constructor({ seed = DEFAULT_SEED } = {}) {
+      this.initialSeed = seed >>> 0;
+      this.reset();
+    }
+
+    reset() {
+      this.tick = 0;
+      this.seed = this.initialSeed;
+      this.scenario = "healthy";
+      this.metric = "etx";
+      this.exchange = [];
+      this.inFlight = [];
+      this.history = [];
+      this.events = [];
+      this.stats = { sent: 0, delivered: 0, dropped: 0 };
+      this.change = null;
+      this.lastConvergence = null;
+
+      // The lab opens with a fully discovered mesh so the first packet has a route.
+      const graph = this.physicalGraph();
+      const advertisements = new Map(NODE_IDS.map(id => [
+        id, { origin: id, serial: 1, neighbors: graph.get(id) },
+      ]));
+      this.routers = new Map(NODE_IDS.map(id => {
+        const neighbors = new Map(graph.get(id));
+        const heard = new Map([...neighbors].map(([peer, probability]) => [
+          peer, { tick: 0, probability },
+        ]));
+        return [id, { serial: 1, neighbors, heard, database: new Map(advertisements) }];
+      }));
+
+      this.recalculateRoutes();
+      this.note("Mesh ready", "Topology loaded");
+    }
+
+    get sourceRoute() {
+      return this.routers.get(SOURCE).route;
+    }
+
+    get state() {
+      if (this.change) return "converging";
+      return this.sourceRoute.path ? "stable" : "partitioned";
+    }
+
+    isOnline(id) {
+      return this.scenario !== "relay" || id !== "B";
+    }
+
+    isUp(link) {
+      const { a, b } = link;
+      if (!this.isOnline(a) || !this.isOnline(b)) return false;
+      return this.scenario !== "partition" || (a !== SOURCE && b !== SOURCE);
+    }
+
+    linkProbability(link) {
+      if (this.scenario === "weak" && link.id === "B-T") return WEAK_PROBABILITY;
+      return link.probability;
+    }
+
+    physicalGraph() {
+      return new Map(NODE_IDS.map(id => {
+        const neighbors = ADJACENCY[id].filter(link => this.isUp(link)).map(link => [
+          peerOf(link, id), this.linkProbability(link),
+        ]);
+        return [id, new Map(neighbors)];
+      }));
+    }
+
+    setScenario(scenario) {
+      if (!Object.hasOwn(SCENARIOS, scenario)) throw new RangeError("Unknown scenario");
+      if (this.scenario === scenario) return false;
+      this.scenario = scenario;
+      this.change = { tick: this.tick };
+      this.lastConvergence = null;
+      this.note(SCENARIOS[scenario].event, "Topology changed", scenario === "healthy" ? "info" : "warning");
+      return true;
+    }
+
+    setMetric(metric) {
+      if (!Object.hasOwn(METRICS, metric)) throw new RangeError("Unknown routing metric");
+      if (this.metric === metric) return false;
+      this.metric = metric;
+      const previous = routeText(this.sourceRoute.path);
+      this.recalculateRoutes();
+      this.note(METRICS[metric] + " selected", "Routing metric");
+      this.noteRouteChange(previous);
+      return true;
+    }
+
+    inspect(id) {
+      const router = this.routers.get(id);
+      return {
+        online: this.isOnline(id),
+        neighbors: [...router.neighbors.keys()].sort(),
+        route: router.route,
+      };
+    }
+
+    note(message, category, tone = "info") {
+      this.events.unshift({ tick: this.tick, message, category, tone });
+      if (this.events.length > 32) this.events.pop();
+    }
+
+    recalculateRoutes() {
+      for (const [id, router] of this.routers) {
+        const reportedGraph = new Map([...router.database].map(([origin, update]) => [
+          origin, update.neighbors,
+        ]));
+        router.route = this.isOnline(id) ? shortestRoute(id, reportedGraph, this.metric) : noRoute();
+      }
+    }
+
+    sendUpdate(from, update, ingress) {
+      for (const link of ADJACENCY[from]) {
+        const to = peerOf(link, from);
+        if (to !== ingress && this.isUp(link)) {
+          this.exchange.push({ type: "update", from, to, link, update });
+        }
+      }
+    }
+
+    moveControlPlane() {
+      const arriving = this.exchange;
+      this.exchange = [];
+
+      for (const message of arriving) {
+        if (!this.isUp(message.link)) continue;
+        const router = this.routers.get(message.to);
+        if (message.type === "hello") {
+          router.heard.set(message.from, { tick: this.tick, probability: message.probability });
+          continue;
+        }
+
+        const update = message.update;
+        const knownSerial = router.database.get(update.origin)?.serial ?? 0;
+        if (knownSerial < update.serial) {
+          router.database.set(update.origin, update);
+          this.sendUpdate(message.to, update, message.from);
+        }
+      }
+
+      for (const [index, id] of NODE_IDS.entries()) {
+        if (!this.isOnline(id)) continue;
+        const router = this.routers.get(id);
+        let changed = false;
+
+        for (const [peer, observation] of router.heard) {
+          if (this.tick - observation.tick >= NEIGHBOR_TIMEOUT) {
+            router.heard.delete(peer);
+            router.neighbors.delete(peer);
+            this.note(id + " timed out neighbor " + peer, "Missed HELLOs", "warning");
+            changed = true;
+          } else if (router.neighbors.get(peer) !== observation.probability) {
+            if (!router.neighbors.has(peer)) this.note(id + " discovered neighbor " + peer, "HELLO received");
+            router.neighbors.set(peer, observation.probability);
+            changed = true;
+          }
+        }
+
+        if (changed || (this.tick + index) % UPDATE_PERIOD === 0) {
+          const update = { origin: id, serial: ++router.serial, neighbors: new Map(router.neighbors) };
+          router.database.set(id, update);
+          this.sendUpdate(id, update);
+        }
+
+        if ((this.tick + index) % HELLO_PERIOD === 0) {
+          for (const link of ADJACENCY[id].filter(edge => this.isUp(edge))) {
+            this.exchange.push({
+              type: "hello", from: id, to: peerOf(link, id), link, probability: this.linkProbability(link),
+            });
+          }
+        }
+      }
+    }
+
+    nextRandom() {
+      this.seed = (Math.imul(1664525, this.seed) + 1013904223) >>> 0;
+      return this.seed / 4294967296;
+    }
+
+    finishPacket(packet, state, detail) {
+      packet.state = state;
+      packet.detail = detail;
+      packet.finished = this.tick;
+      this.stats[state]++;
+    }
+
+    forward(packet) {
+      const from = packet.path.at(-1);
+      const to = this.routers.get(from).route.path?.[1];
+      if (!to) return this.finishPacket(packet, "dropped", "No next hop at " + from);
+      if (packet.path.includes(to)) {
+        return this.finishPacket(packet, "dropped", "Forwarding loop detected at " + from);
+      }
+      const link = ADJACENCY[from].find(edge => peerOf(edge, from) === to);
+      if (!this.isUp(link)) {
+        return this.finishPacket(packet, "dropped", "Link " + from + "–" + to + " is down");
+      }
+      packet.leg = { from, to, link };
+    }
+
+    moveDataPlane(send) {
+      for (const packet of this.inFlight) {
+        const { from, to, link } = packet.leg;
+        if (!this.isUp(link) || this.nextRandom() >= this.linkProbability(link)) {
+          this.finishPacket(packet, "dropped", "Transmission failed on " + from + "–" + to);
+          continue;
+        }
+        packet.path.push(to);
+
+        if (to === DESTINATION) {
+          this.finishPacket(packet, "delivered", "Delivered in " + timeText(this.tick - packet.sent));
+        } else {
+          this.forward(packet);
+        }
+      }
+
+      this.inFlight = this.inFlight.filter(packet => packet.state === "in-flight");
+      if (!send || this.tick % 2 === 0) return;
+
+      const packet = {
+        id: ++this.stats.sent, sent: this.tick, path: [SOURCE], state: "in-flight", detail: "In transit",
+      };
+      this.history.push(packet);
+      if (this.history.length > HISTORY_SIZE) this.history.shift();
+      this.forward(packet);
+      if (packet.state === "in-flight") this.inFlight.push(packet);
+    }
+
+    noteRouteChange(previous) {
+      const next = routeText(this.sourceRoute.path);
+      if (previous === next) return;
+      if (this.sourceRoute.path) this.note(next, "Source route changed", "success");
+      else this.note("S can no longer reach T", "No alternate path", "warning");
+    }
+
+    measureConvergence() {
+      if (!this.change) return;
+      const graph = this.physicalGraph();
+      const settled = NODE_IDS.filter(id => this.isOnline(id)).every(id => {
+        const expected = shortestRoute(id, graph, this.metric);
+        const actual = this.routers.get(id).route;
+        const sameCost = expected.cost === actual.cost || Math.abs(expected.cost - actual.cost) < 1e-9;
+        return routeText(expected.path) === routeText(actual.path) && sameCost;
+      });
+      if (!settled) return;
+
+      this.lastConvergence = this.tick - this.change.tick;
+      this.change = null;
+      const status = this.sourceRoute.path ? "Routes converged" : "Partition confirmed";
+      this.note(status + " in " + timeText(this.lastConvergence), "Convergence", "success");
+    }
+
+    step({ send = true } = {}) {
+      this.tick++;
+      const previous = routeText(this.sourceRoute.path);
+      this.moveControlPlane();
+      this.recalculateRoutes();
+      this.noteRouteChange(previous);
+      this.measureConvergence();
+      this.moveDataPlane(send);
+    }
+  }
+
+  function compareMetrics(sampleSize = 200) {
+    if (!Number.isInteger(sampleSize) || sampleSize < 1) throw new RangeError("Invalid packet count");
+    return ["hops", "etx"].map(metric => {
+      const simulation = new MeshSimulation();
+      simulation.setMetric(metric);
+      simulation.setScenario("weak");
+
+      // Warm up the routing tables before sampling steady-state delivery.
+      for (let tick = 0; tick < 40 && simulation.change; tick++) simulation.step({ send: false });
+      if (simulation.change) throw new Error("Weak-link topology did not converge");
+      const route = simulation.sourceRoute.path.slice();
+      while (simulation.stats.sent < sampleSize) simulation.step();
+      while (simulation.inFlight.length) simulation.step({ send: false });
+      return { metric, route, ...simulation.stats };
+    });
+  }
+
+  const api = { MeshSimulation, NODES, LINKS, SCENARIOS, METRICS, compareMetrics, timeText, routeText, linkId };
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else globalThis.MeshLab = api;
+})();
+</script>
+  <script>
+(function initializeLab() {
+  "use strict";
+
+  const {
+    MeshSimulation, NODES, LINKS, SCENARIOS, METRICS, compareMetrics, timeText, routeText, linkId,
+  } = globalThis.MeshLab;
+  const simulation = new MeshSimulation();
+  const element = id => document.getElementById(id);
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const STEP_DURATION = 275;
+  const TRACE_LENGTH = 24;
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const narrowMap = matchMedia("(max-width: 650px)");
+  const scenarioButtons = [...document.querySelectorAll("[data-scenario]")];
+  const stateLabels = { stable: "Stable", converging: "Reconverging", partitioned: "Partitioned" };
+
+  let selectedNode = "S";
+  let selectedPacket = null;
+  let hoveredPacket = null;
+  let showControl = false;
+  let presenting = false;
+  let running = false;
+  let resumeAfterDialog = false;
+  let lastTickAt = performance.now();
+  let previousEvent = null;
+  let timer, animation;
+  let positions = {};
+
+  function write(id, value) {
+    const node = element(id);
+    if (node.textContent !== value) node.textContent = value;
+  }
+
+  function attributes(target, values) {
+    for (const [name, value] of Object.entries(values)) target.setAttribute(name, value);
+    return target;
+  }
+
+  function svg(tag, values, parent, content = "") {
+    const child = attributes(document.createElementNS(SVG_NS, tag), values);
+    if (content) child.textContent = content;
+    parent.append(child);
+    return child;
+  }
+
+  function html(tag, className, text = "") {
+    const child = document.createElement(tag);
+    if (className) child.className = className;
+    child.textContent = text;
+    return child;
+  }
+
+  const linkLayer = element("link-layer");
+  const linkViews = LINKS.map(link => {
+    const line = svg("line", { class: "map-link" }, linkLayer);
+    const tooltip = svg("title", {}, line);
+    return { link, line, tooltip };
+  });
+  const labelLayer = element("label-layer");
+  const weakLabel = svg("text", { class: "map-weak-label" }, labelLayer, "38% success");
+  const breakSymbols = LINKS.map(() => {
+    const group = svg("g", {}, labelLayer);
+    svg("circle", { r: 9, fill: "#172420" }, group);
+    svg("path", { d: "M-4-4 4 4 M4-4-4 4", class: "link-break" }, group);
+    return group;
+  });
+
+  const nodeViews = NODES.map(node => {
+    const endpoint = node.role !== "Relay";
+    const group = svg("g", {
+      class: "map-node", role: "button", tabindex: 0, "aria-pressed": false,
+    }, element("node-layer"));
+    svg("circle", { r: 34, class: "node-hit" }, group);
+    svg("circle", { r: 32, class: "node-ring" }, group);
+    if (endpoint) {
+      svg("rect", { x: -24, y: -24, width: 48, height: 48, rx: 12, class: "node-body" }, group);
+    } else {
+      svg("circle", { r: 23, class: "node-body" }, group);
+    }
+    svg("text", { class: "node-letter" }, group, node.id);
+    const caption = svg("text", { class: "node-caption", y: 49 }, group, endpoint ? node.role : "");
+    const select = () => {
+      selectedNode = node.id;
+      renderMap();
+      renderInspector();
+    };
+    group.addEventListener("click", select);
+    group.addEventListener("keydown", event => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      select();
+    });
+    return { node, group, caption };
+  });
+
+  const packetDots = [];
+  const controlDots = [];
+
+  function layoutMap() {
+    const compact = narrowMap.matches;
+    element("map").setAttribute("viewBox", compact ? "0 0 443 379" : "0 0 900 354");
+    positions = Object.fromEntries(NODES.map(node => [node.id, node[compact ? "mobile" : "desktop"]]));
+
+    for (const [index, { link, line }] of linkViews.entries()) {
+      const [x1, y1] = positions[link.a], [x2, y2] = positions[link.b];
+      attributes(line, { x1, y1, x2, y2 });
+      const middleX = (x1 + x2) / 2;
+      const middleY = (y1 + y2) / 2;
+      breakSymbols[index].setAttribute("transform", "translate(" + middleX + " " + middleY + ")");
+      if (link.id === "B-T") attributes(weakLabel, { x: middleX + 8, y: middleY - 18 });
+    }
+    for (const { node, group } of nodeViews) {
+      const [x, y] = positions[node.id];
+      group.setAttribute("transform", "translate(" + x + " " + y + ")");
+    }
+    drawMotion();
+  }
+
+  function renderMap() {
+    const path = simulation.sourceRoute.path || [];
+    const activeLinks = new Set(path.slice(1).map((id, index) => linkId(id, path[index])));
+
+    for (const [index, { link, line, tooltip }] of linkViews.entries()) {
+      const up = simulation.isUp(link);
+      const probability = simulation.linkProbability(link);
+      const weak = link.id === "B-T" && simulation.scenario === "weak";
+      const selected = up && activeLinks.has(link.id);
+      line.setAttribute("class", ["map-link", selected && "selected", weak && "weak", !up && "down"].filter(Boolean).join(" "));
+      tooltip.textContent = link.a + "–" + link.b + (up ? " · " + Math.round(probability * 100) + "% per-hop success" : " · Link down");
+      breakSymbols[index].style.display = up ? "none" : "";
+    }
+    weakLabel.style.display = simulation.scenario === "weak" ? "" : "none";
+
+    let online = 0;
+    for (const { node, group, caption } of nodeViews) {
+      const available = simulation.isOnline(node.id);
+      if (available) online++;
+      group.classList.toggle("on-route", available && path.includes(node.id));
+      group.classList.toggle("offline", !available);
+      group.setAttribute("aria-pressed", String(selectedNode === node.id));
+      group.setAttribute("aria-label", "Inspect node " + node.id + ", " + (available ? node.role : "offline"));
+      caption.textContent = available ? (node.role === "Relay" ? "" : node.role) : "Offline";
+    }
+    write("online-count", online + " of " + NODES.length + " nodes online");
+  }
+
+  function drawDots(views, moves, layer, style, fraction) {
+    const isData = style === "packet-dot";
+    while (views.length < moves.length) {
+      const shape = isData
+        ? svg("circle", { r: 5.5, class: style }, layer)
+        : svg("rect", { x: -2.5, y: -2.5, width: 5, height: 5, class: style }, layer);
+      views.push(shape);
+    }
+    for (const [index, dot] of views.entries()) {
+      const move = moves[index];
+      dot.style.display = move ? "" : "none";
+      if (!move) continue;
+      const [x1, y1] = positions[move.from], [x2, y2] = positions[move.to];
+      const x = x1 + (x2 - x1) * fraction;
+      const y = y1 + (y2 - y1) * fraction;
+      if (isData) attributes(dot, { cx: x, cy: y });
+      else dot.setAttribute("transform", "translate(" + x + " " + y + ") rotate(45)");
+    }
+  }
+
+  function drawMotion(now = performance.now()) {
+    const fraction = !running || reducedMotion.matches
+      ? .52
+      : Math.min(1, Math.max(0, (now - lastTickAt) / STEP_DURATION));
+    const data = simulation.inFlight.map(packet => packet.leg);
+    drawDots(packetDots, data, element("packet-layer"), "packet-dot", fraction);
+
+    const uniqueControlLinks = new Map();
+    if (showControl) {
+      for (const message of simulation.exchange) {
+        uniqueControlLinks.set(message.from + ":" + message.to, message);
+      }
+    }
+    drawDots(controlDots, [...uniqueControlLinks.values()], element("control-layer"), "control-dot", fraction);
+  }
+
+  const trace = element("trace");
+  const traceButtons = Array.from({ length: TRACE_LENGTH }, () => {
+    const button = html("button", "");
+    button.type = "button";
+    button.disabled = true;
+    button.addEventListener("click", () => {
+      selectedPacket = Number(button.dataset.packet);
+      renderTrace();
+    });
+    button.addEventListener("pointerenter", () => {
+      hoveredPacket = Number(button.dataset.packet) || null;
+      renderPacketDescription();
+    });
+    button.addEventListener("pointerleave", () => {
+      hoveredPacket = null;
+      renderPacketDescription();
+    });
+    trace.append(button);
+    return button;
+  });
+
+  function packetLabel(packet) {
+    const status = { "in-flight": "In flight", delivered: "Delivered", dropped: "Dropped" }[packet.state];
+    return "Packet " + packet.id + " · " + status + " · " + routeText(packet.path) + " · " + packet.detail;
+  }
+
+  function renderPacketDescription() {
+    const packet = simulation.history.find(entry => entry.id === (hoveredPacket ?? selectedPacket));
+    let message = "Start traffic to see individual packet outcomes.";
+    if (simulation.history.length) {
+      message = packet ? packetLabel(packet) : "Select a packet to see its path and delivery status.";
+    }
+    write("packet-description", message);
+  }
+
+  function renderTrace() {
+    const { history, stats } = simulation;
+    if (selectedPacket !== null && !history.some(packet => packet.id === selectedPacket)) selectedPacket = null;
+    if (hoveredPacket !== null && !history.some(packet => packet.id === hoveredPacket)) hoveredPacket = null;
+    for (const [index, button] of traceButtons.entries()) {
+      const packet = history[index];
+      button.disabled = !packet;
+      button.dataset.packet = packet?.id ?? "";
+      button.dataset.state = packet?.state ?? "empty";
+      const label = packet ? packetLabel(packet) : "";
+      button.title = label;
+      button.setAttribute("aria-label", label || "Unused packet slot");
+      button.setAttribute("aria-pressed", String(!!packet && packet.id === selectedPacket));
+    }
+    write("packet-total", stats.sent + " sent · " + stats.dropped + " dropped");
+    renderPacketDescription();
+  }
+
+  let oldPathKey = "";
+  function renderRoute() {
+    const { path, cost } = simulation.sourceRoute;
+    const key = routeText(path) + (simulation.isOnline("B") ? "" : "-offline");
+    if (oldPathKey !== key) {
+      oldPathKey = key;
+      const pieces = [];
+      if (path) {
+        for (const [index, id] of path.entries()) {
+          if (index > 0) pieces.push(attributes(html("span", "route-arrow", "→"), { "aria-hidden": "true" }));
+          const emphasis = index === 0 || index === path.length - 1 ? " endpoint" : "";
+          const offline = simulation.isOnline(id) ? "" : " offline";
+          pieces.push(html("span", "route-hop" + emphasis + offline, id));
+        }
+      } else {
+        pieces.push(html("span", "route-empty", "No route"));
+      }
+      const route = element("route-path");
+      route.replaceChildren(...pieces);
+      route.setAttribute("aria-label", routeText(path));
+    }
+
+    if (path) {
+      const hops = path.length - 1;
+      const routeCost = simulation.metric === "etx" ? " · ETX " + cost.toFixed(2) : "";
+      write("route-meta", hops + (hops === 1 ? " hop" : " hops") + routeCost);
+    } else {
+      write("route-meta", "S cannot reach T");
+    }
+    element("status").dataset.tone = simulation.state;
+    write("status-label", stateLabels[simulation.state]);
+  }
+
+  function renderMetrics() {
+    const { delivered, dropped, sent } = simulation.stats;
+    const completed = delivered + dropped;
+    write("delivery", completed ? Math.round(100 * delivered / completed) + "%" : "—");
+    write("delivery-detail", completed ? delivered + " of " + completed + " completed" : sent ? "Packets in flight" : "No packets yet");
+    const ticks = simulation.change ? simulation.tick - simulation.change.tick : simulation.lastConvergence;
+    write("convergence", ticks === null ? "—" : timeText(ticks));
+    const caption = simulation.change ? "Finding new paths" : ticks === null ? "Time to settle" : "Simulated time";
+    write("convergence-detail", caption);
+  }
+
+  function renderInspector() {
+    const node = NODES.find(entry => entry.id === selectedNode);
+    const { online, neighbors, route } = simulation.inspect(selectedNode);
+    write("node-id", selectedNode);
+    write("node-name", node.role + " node");
+    write("node-caption", online ? "Select any node on the map" : "This relay is offline");
+    const next = selectedNode === "T" ? "Local delivery" : route.path?.[1] ?? "—";
+    write("node-next", online ? next : "—");
+    write("node-peers", online ? neighbors.join(", ") || "None" : "—");
+  }
+
+  function renderEvents() {
+    if (previousEvent === simulation.events[0]) return;
+    previousEvent = simulation.events[0];
+    const events = simulation.events.map(entry => {
+      const time = html("time", "", timeText(entry.tick));
+      time.dateTime = "PT" + (entry.tick / 10).toFixed(1) + "S";
+      const message = html("span", "event-message", entry.message);
+      message.dataset.tone = entry.tone;
+      const row = html("li", "");
+      row.title = entry.category;
+      row.append(time, message);
+      return row;
+    });
+    element("events").replaceChildren(...events);
+  }
+
+  function renderScenarioNote() {
+    const { scenario, state, metric } = simulation;
+    const settling = state === "converging";
+    const details = {
+      healthy: settling
+        ? "The restored links are being advertised to the rest of the mesh."
+        : "Traffic starts on the upper path. The lower path stays available as a backup.",
+      relay: settling
+        ? "B is offline. Its neighbors remove it from their routing tables after missing HELLOs."
+        : "The mesh can reach T again. The source has switched to a route that avoids B.",
+      weak: settling
+        ? "B–T stays connected, but only 38% of its data attempts succeed."
+        : metric === "hops"
+          ? "Hop count still chooses B–T because the upper path takes fewer hops."
+          : "ETX takes an extra hop to avoid B–T. Compare routes to see the effect on delivery.",
+      partition: settling
+        ? "Both links out of S are down. The routers are still learning about the split."
+        : "The rest of the mesh is connected, but S has no link into it.",
+    };
+    const copy = details[scenario] + (settling && !running ? " Start traffic or step to continue." : "");
+    write("scenario-copy", copy);
+    element("scenario-note").dataset.tone = settling || scenario === "weak" ? "warning" : state;
+  }
+
+  function renderControls() {
+    for (const button of scenarioButtons) {
+      button.setAttribute("aria-pressed", String(button.dataset.scenario === simulation.scenario));
+    }
+    element("compare").hidden = simulation.scenario !== "weak";
+    element("metric").value = simulation.metric;
+    element("step").disabled = running;
+    element("run").dataset.running = String(running);
+    write("run-label", running ? "Pause" : simulation.tick ? "Resume" : "Start traffic");
+    element("run-icon").setAttribute("href", running ? "#i-pause" : "#i-play");
+    element("control-traffic").setAttribute("aria-pressed", String(showControl));
+    element("control-key").hidden = !showControl;
+    write("clock", timeText(simulation.tick));
+  }
+
+  function render() {
+    renderControls();
+    renderMap();
+    renderRoute();
+    renderMetrics();
+    renderInspector();
+    renderTrace();
+    renderEvents();
+    renderScenarioNote();
+    drawMotion();
+  }
+
+  function step() {
+    simulation.step();
+    lastTickAt = performance.now();
+    render();
+  }
+
+  function animate(now) {
+    drawMotion(now);
+    if (running) animation = requestAnimationFrame(animate);
+  }
+
+  function run({ advance = true } = {}) {
+    if (running) return;
+    running = true;
+    if (advance) step();
+    else {
+      lastTickAt = performance.now();
+      render();
+    }
+    timer = setInterval(step, STEP_DURATION);
+    animation = requestAnimationFrame(animate);
+  }
+
+  function stop() {
+    if (!running) return;
+    running = false;
+    clearInterval(timer);
+    cancelAnimationFrame(animation);
+    render();
+  }
+
+  function toggleRun() {
+    if (running) stop();
+    else run();
+  }
+
+  function reset() {
+    stop();
+    simulation.reset();
+    selectedNode = "S";
+    selectedPacket = hoveredPacket = null;
+    element("events").scrollTop = 0;
+    render();
+  }
+
+  function applyScenario(scenario) {
+    if (simulation.setScenario(scenario)) render();
+  }
+
+  function setPresenting(active) {
+    presenting = active;
+    document.body.classList.toggle("is-presenting", active);
+    element("present").setAttribute("aria-pressed", String(active));
+    element("present-icon").setAttribute("href", active ? "#i-shrink" : "#i-enlarge");
+    write("present-label", active ? "Exit presentation" : "Present");
+  }
+
+  async function togglePresentation() {
+    if (presenting) {
+      setPresenting(false);
+      if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+      return;
+    }
+    setPresenting(true);
+    window.scrollTo(0, 0);
+    try {
+      await document.documentElement.requestFullscreen?.();
+    } catch {
+      // The enlarged layout is usable even if fullscreen is blocked by an embed.
+    }
+  }
+
+  function showDialog(id) {
+    resumeAfterDialog = running;
+    stop();
+    element(id).showModal();
+  }
+
+  function renderComparison() {
+    const results = compareMetrics();
+    const rows = results.map(result => {
+      const share = result.delivered / result.sent * 100;
+      const percentage = share.toFixed(1) + "%";
+      const row = html("div", "result-row");
+      row.dataset.metric = result.metric;
+
+      const heading = html("div", "result-title");
+      heading.append(html("h3", "", METRICS[result.metric]), html("strong", "", percentage));
+      const path = html("p", "result-path", routeText(result.route));
+      const meter = attributes(html("div", "result-meter"), {
+        role: "meter", "aria-label": METRICS[result.metric] + " delivery rate",
+        "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": share.toFixed(1),
+      });
+      const fill = html("div", "result-fill");
+      fill.style.width = percentage;
+      meter.append(fill);
+      const stats = result.route.length - 1 + " hops · " + result.delivered + " delivered · " + result.dropped + " dropped";
+      row.append(heading, path, meter, html("p", "result-packets", stats));
+      return row;
+    });
+    element("comparison-results").replaceChildren(...rows);
+    const [byHops, byEtx] = results;
+    const extra = byEtx.delivered - byHops.delivered;
+    write("comparison-takeaway", "The longer ETX route delivered " + extra + " more packets by avoiding the weak link.");
+  }
+
+  element("run").addEventListener("click", toggleRun);
+  element("step").addEventListener("click", step);
+  element("reset").addEventListener("click", reset);
+  element("present").addEventListener("click", togglePresentation);
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement) setPresenting(false);
+  });
+
+  for (const button of scenarioButtons) {
+    button.addEventListener("click", () => applyScenario(button.dataset.scenario));
+  }
+  element("metric").addEventListener("change", event => {
+    simulation.setMetric(event.target.value);
+    render();
+  });
+  element("control-traffic").addEventListener("click", () => {
+    showControl = !showControl;
+    renderControls();
+    drawMotion();
+  });
+  element("guide").addEventListener("click", () => showDialog("guide-dialog"));
+  element("compare").addEventListener("click", () => {
+    renderComparison();
+    showDialog("compare-dialog");
+  });
+
+  for (const close of document.querySelectorAll("[data-close]")) {
+    const dialog = element(close.dataset.close);
+    close.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => {
+      if (resumeAfterDialog) run({ advance: false });
+      resumeAfterDialog = false;
+    });
+  }
+  narrowMap.addEventListener("change", layoutMap);
+  reducedMotion.addEventListener("change", () => drawMotion());
+
+  document.addEventListener("keydown", event => {
+    if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (document.querySelector("dialog[open]") || event.target.closest("input, select, textarea, [contenteditable]")) return;
+    if (event.key === " " && !event.target.closest("a, button, summary, [role='button']")) {
+      event.preventDefault();
+      toggleRun();
+    } else if (event.key === "." && !running) {
+      step();
+    } else if (event.key.toLowerCase() === "r") {
+      reset();
+    } else if (event.key.toLowerCase() === "f") {
+      togglePresentation();
+    } else if (/^[1-4]$/.test(event.key)) {
+      applyScenario(Object.keys(SCENARIOS)[Number(event.key) - 1]);
+    } else if (event.key === "Escape" && presenting && !document.fullscreenElement) {
+      setPresenting(false);
+    }
+  });
+
+  layoutMap();
+  render();
+})();
+</script>
+</body>
+</html>
